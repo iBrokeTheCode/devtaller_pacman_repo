@@ -10,8 +10,9 @@ const DIRS = {
 };
 const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 
-const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
-const GHOST_SPEED = 0.1;    // 1/10 celda/frame
+const PACMAN_SPEED = 0.125;   // 1/8 celda/frame -> alinea cada 8 frames
+const GHOST_SPEED = 0.1;      // 1/10 celda/frame
+const CAPRICHOSO_FASE = 120;  // frames de cada fase del caprichoso (~2 s a 60 fps)
 
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
@@ -23,12 +24,13 @@ function createGame() {
   let dots = 0;
   for ( const row of grid ) for ( const v of row ) if ( v === 2 ) dots++;
 
-  return {
+  const game = {
     state: 'start',
     score: 0,
     lives: 3,
     dotsRemaining: dots,
     grid,
+    frame: 0,
     pacman: {
       x: PACMAN_START.x,
       y: PACMAN_START.y,
@@ -36,14 +38,20 @@ function createGame() {
       nextDir: null,
       speed: PACMAN_SPEED,
     },
-    ghosts: GHOST_STARTS.map( ( g ) => ( {
-      x: g.x,
-      y: g.y,
-      dir: 'up',
-      speed: GHOST_SPEED,
-      kind: g.kind,
-    } ) ),
+    ghosts: [],
   };
+
+  // Cada fantasma copia su speed y calcula el frame global en el que sale.
+  game.ghosts = GHOST_STARTS.map( ( g ) => ( {
+    x: g.x,
+    y: g.y,
+    dir: 'up',
+    kind: g.kind,
+    speed: g.speed,
+    releaseFrame: game.frame + g.releaseDelay,
+  } ) );
+
+  return game;
 }
 
 function aligned( v ) {
@@ -110,6 +118,39 @@ function movePacman( game ) {
   wrapTunnel( p, width );
 }
 
+// Greedy de distancia Manhattan: elige entre las direcciones dadas la que
+// acerca mas al objetivo (tx, ty).
+function haciaObjetivo( choices, tx, ty, g ) {
+  let best = choices[ 0 ];
+  let bestDist = Infinity;
+  for ( const dir of choices ) {
+    const d = DIRS[ dir ];
+    const nx = g.x + d.x;
+    const ny = g.y + d.y;
+    const dist = Math.abs( nx - tx ) + Math.abs( ny - ty );
+    if ( dist < bestDist ) {
+      bestDist = dist;
+      best = dir;
+    }
+  }
+  return best;
+}
+
+function clamp( v, min, max ) {
+  return Math.max( min, Math.min( max, v ) );
+}
+
+// Celda transitable aleatoria dentro del grid (para el caprichoso).
+function celdaTransitableAleatoria( grid ) {
+  const W = grid[ 0 ].length;
+  const H = grid.length;
+  for ( ;; ) {
+    const x = Math.floor( Math.random() * W );
+    const y = Math.floor( Math.random() * H );
+    if ( !isWall( grid, x, y, 'ghost' ) ) return { x, y };
+  }
+}
+
 function decideGhost( game, g ) {
   const grid = game.grid;
   const p = game.pacman;
@@ -120,28 +161,37 @@ function decideGhost( game, g ) {
   // Sin salida (callejon): permitir el giro de 180.
   const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
 
-  if ( g.kind === 'hunter' ) {
-    const px = Math.round( p.x );
-    const py = Math.round( p.y );
-    let best = choices[ 0 ];
-    let bestDist = Infinity;
-    for ( const dir of choices ) {
-      const d = DIRS[ dir ];
-      const nx = g.x + d.x;
-      const ny = g.y + d.y;
-      const dist = Math.abs( nx - px ) + Math.abs( ny - py );
-      if ( dist < bestDist ) {
-        bestDist = dist;
-        best = dir;
-      }
+  if ( g.kind === 'cazador' ) {
+    // Objetivo: la celda actual de Pac-Man.
+    g.dir = haciaObjetivo( choices, Math.round( p.x ), Math.round( p.y ), g );
+  } else if ( g.kind === 'emboscador' ) {
+    // Objetivo: 2 celdas delante de Pac-Man segun su direccion, limitado al grid.
+    const d = DIRS[ p.dir ];
+    const tx = clamp( Math.round( p.x ) + d.x * 2, 0, grid[ 0 ].length - 1 );
+    const ty = clamp( Math.round( p.y ) + d.y * 2, 0, grid.length - 1 );
+    g.dir = haciaObjetivo( choices, tx, ty, g );
+  } else if ( g.kind === 'caprichoso' ) {
+    // Alterna cada fase entre la celda de Pac-Man y una celda transitable aleatoria.
+    g.phaseTimer--;
+    if ( !g.target || g.phaseTimer <= 0 ) {
+      if ( g.persiguePacman === undefined ) g.persiguePacman = true;
+      g.target = g.persiguePacman
+        ? { x: Math.round( p.x ), y: Math.round( p.y ) }
+        : celdaTransitableAleatoria( grid );
+      g.persiguePacman = !g.persiguePacman;
+      g.phaseTimer = CAPRICHOSO_FASE;
     }
-    g.dir = best;
+    g.dir = haciaObjetivo( choices, g.target.x, g.target.y, g );
   } else {
+    // aleatorio (y cualquier kind desconocido): eleccion al azar.
     g.dir = choices[ Math.floor( Math.random() * choices.length ) ];
   }
 }
 
 function moveGhost( game, g ) {
+  // Aun encerrado: no moverse hasta el frame de liberacion.
+  if ( game.frame < g.releaseFrame ) return;
+
   const grid = game.grid;
   const width = grid[ 0 ].length;
 
@@ -168,6 +218,7 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    g.releaseFrame = game.frame + GHOST_STARTS[ i ].releaseDelay;
   } );
 }
 
@@ -176,6 +227,7 @@ function collides( a, b ) {
 }
 
 function update( game ) {
+  game.frame++;
   movePacman( game );
   game.ghosts.forEach( ( g ) => moveGhost( game, g ) );
 
