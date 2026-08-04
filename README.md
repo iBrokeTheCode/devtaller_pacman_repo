@@ -13,3 +13,5 @@ Vamos a crear un juego de PacMan como el juego de PacMan original, pero con una 
 El proyecto sirve para aprender este enfoque de desarrollo.
 
 # Protect Main Branch
+
+Add branch rules on GitHub settings
