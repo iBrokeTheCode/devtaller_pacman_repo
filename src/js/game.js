@@ -23,12 +23,13 @@ function createGame() {
   let dots = 0;
   for ( const row of grid ) for ( const v of row ) if ( v === 2 ) dots++;
 
-  return {
+  const game = {
     state: 'start',
     score: 0,
     lives: 3,
     dotsRemaining: dots,
     grid,
+    frame: 0,
     pacman: {
       x: PACMAN_START.x,
       y: PACMAN_START.y,
@@ -36,14 +37,20 @@ function createGame() {
       nextDir: null,
       speed: PACMAN_SPEED,
     },
-    ghosts: GHOST_STARTS.map( ( g ) => ( {
-      x: g.x,
-      y: g.y,
-      dir: 'up',
-      speed: GHOST_SPEED,
-      kind: g.kind,
-    } ) ),
+    ghosts: [],
   };
+
+  // Cada fantasma copia su speed y calcula el frame global en el que sale.
+  game.ghosts = GHOST_STARTS.map( ( g ) => ( {
+    x: g.x,
+    y: g.y,
+    dir: 'up',
+    kind: g.kind,
+    speed: g.speed,
+    releaseFrame: game.frame + g.releaseDelay,
+  } ) );
+
+  return game;
 }
 
 function aligned( v ) {
@@ -142,6 +149,9 @@ function decideGhost( game, g ) {
 }
 
 function moveGhost( game, g ) {
+  // Aun encerrado: no moverse hasta el frame de liberacion.
+  if ( game.frame < g.releaseFrame ) return;
+
   const grid = game.grid;
   const width = grid[ 0 ].length;
 
@@ -168,6 +178,7 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    g.releaseFrame = game.frame + GHOST_STARTS[ i ].releaseDelay;
   } );
 }
 
@@ -176,6 +187,7 @@ function collides( a, b ) {
 }
 
 function update( game ) {
+  game.frame++;
   movePacman( game );
   game.ghosts.forEach( ( g ) => moveGhost( game, g ) );
 
