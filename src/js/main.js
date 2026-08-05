@@ -9,6 +9,11 @@ const actionBtn = document.getElementById( 'action-btn' );
 let game = createGame();
 let frame = 0;
 
+const STEP = 1 / 60;   // 60 pasos de simulacion por segundo
+const MAX_DT = 0.1;    // clamp del dt real para pestanas inactivas
+let lastTime = performance.now();
+let accumulator = 0;
+
 const KEY_DIR = {
   ArrowLeft: 'left',
   ArrowRight: 'right',
@@ -39,15 +44,25 @@ function startGame() {
 
 if ( actionBtn ) actionBtn.addEventListener( 'click', startGame );
 
-function loop() {
-  frame++;
-  if ( game.state === 'playing' ) {
-    update( game );
-    if ( game.state === 'won' ) showOverlay( 'GANASTE', 'win', 'Reiniciar' );
-    else if ( game.state === 'lost' ) showOverlay( 'PERDISTE', 'lose', 'Reiniciar' );
+function loop( time ) {
+  // dt real desde el ultimo rAF, clampeado para pestanas inactivas.
+  const dt = Math.min( ( time - lastTime ) / 1000, MAX_DT );
+  lastTime = time;
+  accumulator += dt;
+
+  // Simulacion a paso fijo: un update por cada STEP acumulado.
+  while ( accumulator >= STEP ) {
+    frame++;
+    if ( game.state === 'playing' ) {
+      update( game );
+      if ( game.state === 'won' ) showOverlay( 'GANASTE', 'win', 'Reiniciar' );
+      else if ( game.state === 'lost' ) showOverlay( 'PERDISTE', 'lose', 'Reiniciar' );
+    }
+    accumulator -= STEP;
   }
+
   draw( ctx, game, frame );
   requestAnimationFrame( loop );
 }
 
-loop();
+requestAnimationFrame( loop );

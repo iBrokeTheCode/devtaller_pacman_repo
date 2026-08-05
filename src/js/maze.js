@@ -51,6 +51,12 @@ const MAZE = MAZE_STR.map( ( row ) => row.split( '' ).map( parseTile ) );
 
 const TUNNEL_ROW = 14;
 const PACMAN_START = { x: 13, y: 23 };
+
+// Geometria de la pen: interior en filas 13-15, puerta (tile 3) en fila 12,
+// columnas 13-14.
+const PEN_TOP = 13;         // fila superior del interior de la pen
+const PEN_BOTTOM = 15;      // fila inferior del interior de la pen
+const PEN_DOOR_X = [ 13, 14 ]; // columnas de la puerta (tile 3, fila 12)
 const GHOST_STARTS = [
   { x: 13, y: 14, kind: 'cazador',    speed: 0.125, releaseDelay: 0 },
   { x: 14, y: 14, kind: 'emboscador', speed: 0.1,   releaseDelay: 120 },
@@ -62,3 +68,6 @@ window.MAZE = MAZE;
 window.TUNNEL_ROW = TUNNEL_ROW;
 window.PACMAN_START = PACMAN_START;
 window.GHOST_STARTS = GHOST_STARTS;
+window.PEN_TOP = PEN_TOP;
+window.PEN_BOTTOM = PEN_BOTTOM;
+window.PEN_DOOR_X = PEN_DOOR_X;

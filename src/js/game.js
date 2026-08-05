@@ -155,6 +155,22 @@ function decideGhost( game, g ) {
   const grid = game.grid;
   const p = game.pacman;
 
+  // Ruta de salida de la pen: mientras el fantasma este en la pen o en la fila
+  // de la puerta (PEN_TOP - 1), sube por la puerta; si no puede, avanza hacia
+  // la columna de la puerta. Solo al despejar la puerta (y < PEN_TOP - 1)
+  // retoma su IA por kind. La fila de la puerta se incluye para que la salida
+  // no dependa de la posicion de Pac-Man ni de la IA.
+  if ( g.y >= PEN_TOP - 1 && g.y <= PEN_BOTTOM ) {
+    if ( canMove( grid, g.x, g.y, 'up', 'ghost' ) ) {
+      g.dir = 'up';
+    } else if ( g.x < PEN_DOOR_X[ 0 ] ) {
+      g.dir = 'right';
+    } else if ( g.x > PEN_DOOR_X[ 1 ] ) {
+      g.dir = 'left';
+    }
+    return;
+  }
+
   const options = Object.keys( DIRS ).filter(
     ( dir ) => dir !== OPPOSITE[ g.dir ] && canMove( grid, g.x, g.y, dir, 'ghost' )
   );
