@@ -1,6 +1,6 @@
 # SPEC 02 — Velocidad independiente del refresco y salida fiable de la pen
 
-> **Estado:** Approved
+> **Estado:** Implemented
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-08-04
 > **Objetivo:** Corregir dos bugs: la velocidad de movimiento depende del refresco de pantalla (más rápida en monitores de alta frecuencia) y los fantasmas no salen de forma fiable de la pen al cumplir su retardo de liberación.
